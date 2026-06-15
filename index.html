@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gesture Drawing - Portfolio App</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #000;
+      font-family: 'Courier New', monospace;
+    }
+
+    #container {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #video-wrapper {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #video {
+      transform: scaleX(-1);
+      object-fit: contain;
+      max-width: 100%;
+      max-height: 100%;
+      z-index: 1;
+    }
+
+    canvas {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 2;
+    }
+
+    #status {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      font-size: 14px;
+      color: #00ff88;
+      text-shadow: 0 0 15px rgba(0, 255, 136, 0.9);
+      z-index: 10;
+      font-weight: bold;
+    }
+
+    #fps {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      font-size: 13px;
+      color: #ff00ff;
+      text-shadow: 0 0 12px rgba(255, 0, 255, 0.8);
+      z-index: 10;
+      font-weight: bold;
+    }
+
+    #controls {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn {
+      padding: 10px 20px;
+      border: 2px solid;
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      cursor: pointer;
+      border-radius: 4px;
+      font-weight: bold;
+      transition: all 0.2s;
+      text-shadow: 0 0 8px;
+    }
+
+    #rainbowBtn {
+      background: rgba(0, 255, 255, 0.2);
+      border-color: #00ffff;
+      color: #00ffff;
+      text-shadow: 0 0 8px rgba(0, 255, 255, 0.6);
+    }
+
+    #rainbowBtn.active {
+      background: rgba(0, 255, 255, 0.5);
+      box-shadow: 0 0 15px rgba(0, 255, 255, 0.6);
+    }
+
+    #neonBtn {
+      background: rgba(255, 0, 255, 0.2);
+      border-color: #ff00ff;
+      color: #ff00ff;
+      text-shadow: 0 0 8px rgba(255, 0, 255, 0.6);
+    }
+
+    #neonBtn.active {
+      background: rgba(255, 0, 255, 0.5);
+      box-shadow: 0 0 15px rgba(255, 0, 255, 0.6);
+    }
+
+    #clearBtn {
+      background: rgba(255, 200, 0, 0.2);
+      border-color: #ffc800;
+      color: #ffc800;
+      text-shadow: 0 0 8px rgba(255, 200, 0, 0.6);
+    }
+
+    #clearBtn:hover {
+      background: rgba(255, 200, 0, 0.5);
+      box-shadow: 0 0 15px rgba(255, 200, 0, 0.5);
+    }
+
+    #info {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      font-size: 11px;
+      color: #00ffff;
+      text-shadow: 0 0 12px rgba(0, 255, 255, 0.8);
+      z-index: 10;
+      text-align: right;
+      line-height: 1.8;
+    }
+
+    #gesture-hint {
+      position: absolute;
+      top: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      color: #ffff00;
+      text-shadow: 0 0 10px rgba(255, 255, 0, 0.8);
+      z-index: 10;
+      font-weight: bold;
+      background: rgba(0, 0, 0, 0.4);
+      padding: 8px 15px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 0, 0.5);
+    }
+
+    #gesture-hint.drawing {
+      color: #00ff00;
+      text-shadow: 0 0 15px rgba(0, 255, 0, 0.9);
+      border-color: rgba(0, 255, 0, 0.7);
+      background: rgba(0, 0, 0, 0.6);
+    }
+  </style>
+</head>
+<body>
+  <div id="container">
+    <div id="video-wrapper">
+      <video id="video" autoplay muted playsinline></video>
+      <canvas id="canvas"></canvas>
+    </div>
+    <div id="status">Initializing...</div>
+    <div id="fps">FPS: 0</div>
+    <div id="gesture-hint">Point your finger to draw • Curl to hover</div>
+    <div id="controls">
+      <button id="rainbowBtn" class="btn active">🌈 RAINBOW</button>
+      <button id="neonBtn" class="btn">💜 NEON</button>
+      <button id="clearBtn" class="btn">CLEAR ALL</button>
+    </div>
+    <div id="info">
+      Advanced Gesture Drawing<br>
+      Portfolio-Ready Effects
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d', { alpha: true });
+    const statusEl = document.getElementById('status');
+    const fpsEl = document.getElementById('fps');
+    const clearBtn = document.getElementById('clearBtn');
+    const rainbowBtn = document.getElementById('rainbowBtn');
+    const neonBtn = document.getElementById('neonBtn');
+    const gestureHint = document.getElementById('gesture-hint');
+
+    let hands = null;
+    let camera = null;
+    let leftHand = null;
+    let rightHand = null;
+    let frameCount = 0;
+    let lastFpsTime = 0;
+    let lastFps = 0;
+    let processFrame = false;
+    let rainbowMode = true;
+    let isDrawing = false;
+
+    let prevLeftPos = { x: null, y: null };
+    let prevRightPos = { x: null, y: null };
+
+    class SmoothPosition {
+      constructor() {
+        this.smoothX = 0;
+        this.smoothY = 0;
+        this.smoothFactor = 0.65;
+      }
+
+      update(newX, newY) {
+        this.smoothX = this.smoothX * this.smoothFactor + newX * (1 - this.smoothFactor);
+        this.smoothY = this.smoothY * this.smoothFactor + newY * (1 - this.smoothFactor);
+        return { x: this.smoothX, y: this.smoothY };
+      }
+    }
+
+    const leftSmooth = new SmoothPosition();
+    const rightSmooth = new SmoothPosition();
+
+    class Particle {
+      constructor(x, y, vx, vy, color) {
+        this.x = x;
+        this.y = y;
+        this.vx = vx;
+        this.vy = vy;
+        this.color = color;
+        this.life = 1;
+        this.size = 1.5 + Math.random() * 2;
+      }
+
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.vy += 0.1;
+        this.life -= 0.03;
+        this.vx *= 0.96;
+      }
+
+      draw() {
+        ctx.fillStyle = `rgba(${this.color[0]}, ${this.color[1]}, ${this.color[2]}, ${this.life * 0.6})`;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    let particles = [];
+
+    async function initHands() {
+      hands = new Hands({
+        locateFile: (file) =>
+          `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`,
+      });
+
+      hands.setOptions({
+        maxNumHands: 2,
+        modelComplexity: 1,
+        minDetectionConfidence: 0.6,
+        minTrackingConfidence: 0.6,
+      });
+
+      hands.onResults((results) => {
+        if (results.multiHandLandmarks && results.multiHandedness) {
+          leftHand = null;
+          rightHand = null;
+
+          for (let i = 0; i < results.multiHandedness.length; i++) {
+            const landmarks = results.multiHandLandmarks[i];
+            const label = results.multiHandedness[i].label;
+
+            if (label === 'Left') {
+              leftHand = landmarks;
+            } else {
+              rightHand = landmarks;
+            }
+          }
+        } else {
+          leftHand = null;
+          rightHand = null;
+        }
+      });
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            facingMode: 'user',
+          },
+          audio: false,
+        });
+
+        video.srcObject = stream;
+
+        camera = new Camera(video, {
+          onFrame: async () => {
+            if (processFrame) {
+              await hands.send({ image: video });
+              processFrame = false;
+            }
+          },
+          width: 1280,
+          height: 720,
+        });
+
+        camera.start();
+        statusEl.textContent = '✓ READY';
+        statusEl.style.color = '#00ff00';
+      } catch (err) {
+        statusEl.textContent = '✗ NO CAMERA';
+        statusEl.style.color = '#ff3333';
+      }
+    }
+
+    function updateCanvasSize() {
+      const videoRect = video.getBoundingClientRect();
+      canvas.width = videoRect.width;
+      canvas.height = videoRect.height;
+      canvas.style.width = videoRect.width + 'px';
+      canvas.style.height = videoRect.height + 'px';
+    }
+
+    function isIndexFingerPointing(hand) {
+      const index = hand[8];
+      const indexPIP = hand[6];
+      
+      const distance = Math.hypot(
+        index.y - indexPIP.y,
+        index.x - indexPIP.x
+      );
+
+      return distance > 0.03;
+    }
+
+    function getRainbowColor(time) {
+      const hue = (time * 2) % 360;
+      const rgb = hslToRgb(hue / 360, 1, 0.5);
+      return rgb;
+    }
+
+    function hslToRgb(h, s, l) {
+      let r, g, b;
+      const c = (1 - Math.abs(2 * l - 1)) * s;
+      const x = c * (1 - Math.abs((h * 6) % 2 - 1));
+      const m = l - c / 2;
+
+      if (h < 1 / 6) {
+        r = c; g = x; b = 0;
+      } else if (h < 2 / 6) {
+        r = x; g = c; b = 0;
+      } else if (h < 3 / 6) {
+        r = 0; g = c; b = x;
+      } else if (h < 4 / 6) {
+        r = 0; g = x; b = c;
+      } else if (h < 5 / 6) {
+        r = x; g = 0; b = c;
+      } else {
+        r = c; g = 0; b = x;
+      }
+
+      return [
+        Math.round((r + m) * 255),
+        Math.round((g + m) * 255),
+        Math.round((b + m) * 255)
+      ];
+    }
+
+    function drawAdvancedLine(x1, y1, x2, y2, color, velocity) {
+      const thickness = 6 + Math.min(velocity * 3, 8);
+
+      ctx.strokeStyle = `rgb(${color[0]}, ${color[1]}, ${color[2]})`;
+      ctx.lineWidth = thickness;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.globalAlpha = 0.9;
+
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.4;
+      ctx.lineWidth = thickness * 2.5;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      ctx.globalAlpha = 1;
+
+      for (let i = 0; i < 2; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 2 + Math.random() * 1.5;
+        particles.push(
+          new Particle(x2, y2, Math.cos(angle) * speed, Math.sin(angle) * speed, color)
+        );
+      }
+    }
+
+    function drawPencil(hand, prevPos, smoothPos, handIndex) {
+      if (!hand || !isIndexFingerPointing(hand)) {
+        return null;
+      }
+
+      isDrawing = true;
+
+      const indexFinger = hand[8];
+      const rawX = indexFinger.x * canvas.width;
+      const rawY = indexFinger.y * canvas.height;
+
+      const smoothed = smoothPos.update(rawX, rawY);
+      const x = smoothed.x;
+      const y = smoothed.y;
+
+      if (prevPos.x !== null && prevPos.y !== null) {
+        const dist = Math.hypot(x - prevPos.x, y - prevPos.y);
+
+        if (dist > 0.5) {
+          let color;
+          if (rainbowMode) {
+            color = getRainbowColor(frameCount * 0.05 + handIndex * 3);
+          } else {
+            color = handIndex === 0 ? [0, 255, 255] : [255, 0, 255];
+          }
+
+          drawAdvancedLine(prevPos.x, prevPos.y, x, y, color, dist);
+        }
+      }
+
+      return { x, y };
+    }
+
+    function draw() {
+      let leftDrawing = false;
+      let rightDrawing = false;
+
+      if (leftHand) {
+        if (isIndexFingerPointing(leftHand)) {
+          prevLeftPos = drawPencil(leftHand, prevLeftPos, leftSmooth, 0);
+          leftDrawing = true;
+        } else {
+          prevLeftPos = { x: null, y: null };
+        }
+      }
+
+      if (rightHand) {
+        if (isIndexFingerPointing(rightHand)) {
+          prevRightPos = drawPencil(rightHand, prevRightPos, rightSmooth, 1);
+          rightDrawing = true;
+        } else {
+          prevRightPos = { x: null, y: null };
+        }
+      }
+
+      isDrawing = leftDrawing || rightDrawing;
+
+      if (isDrawing) {
+        gestureHint.classList.add('drawing');
+        gestureHint.textContent = '✓ DRAWING';
+      } else {
+        gestureHint.classList.remove('drawing');
+        gestureHint.textContent = 'Point your finger to draw • Curl to hover';
+      }
+
+      particles = particles.filter((p) => p.life > 0);
+      particles.forEach((p) => {
+        p.update();
+        p.draw();
+      });
+
+      frameCount++;
+      const now = performance.now();
+      if (now - lastFpsTime >= 1000) {
+        lastFps = frameCount;
+        frameCount = 0;
+        lastFpsTime = now;
+      }
+
+      fpsEl.textContent = `FPS: ${lastFps} | Particles: ${particles.length}`;
+
+      processFrame = true;
+      requestAnimationFrame(draw);
+    }
+
+    rainbowBtn.addEventListener('click', () => {
+      rainbowMode = true;
+      rainbowBtn.classList.add('active');
+      neonBtn.classList.remove('active');
+    });
+
+    neonBtn.addEventListener('click', () => {
+      rainbowMode = false;
+      neonBtn.classList.add('active');
+      rainbowBtn.classList.remove('active');
+    });
+
+    clearBtn.addEventListener('click', () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      prevLeftPos = { x: null, y: null };
+      prevRightPos = { x: null, y: null };
+      particles = [];
+    });
+
+    video.addEventListener('loadedmetadata', () => {
+      updateCanvasSize();
+    });
+
+    window.addEventListener('resize', () => {
+      updateCanvasSize();
+    });
+
+    initHands();
+    draw();
+  </script>
+</body>
+</html>
